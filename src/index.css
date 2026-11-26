@@ -503,6 +503,15 @@ body {
   color: #FFFFFF;
 }
 
+/* Booking có Nhận sớm / Trả muộn — khối đã kéo dài sang ngày trước/sau,
+   thêm viền vàng sáng để phân biệt với block sửa chữa / booking sát nhau */
+.cal-block--early-late {
+  z-index: 1;
+  box-shadow:
+    0 0 0 2px #FFD60A,
+    0 0 8px 1px rgba(255, 214, 10, 0.7);
+}
+
 /* Cancelled không còn render (đã filter ở component) — rule này giữ lại
    làm fallback an toàn, phòng trường hợp filter bị bỏ sót ở nơi khác */
 .cal-block--cancelled {

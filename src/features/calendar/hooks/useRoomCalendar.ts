@@ -52,6 +52,13 @@ interface RoomCalendarRawRecord {
   has_late_check_out?: boolean | null
 }
 
+// room_blocks do add_early_late_txn tạo ra có note dạng
+// "Early Check-in — <khách> (booking xxxxxxxx)" / "Late Check-out — ...".
+// View room_calendar trả note này ở cột guest_name.
+function isEarlyLateBlock(note: string | null): boolean {
+  return !!note && /^(Early Check-in|Late Check-out) — /.test(note)
+}
+
 function buildDateRange(startDate: string, endDate: string): string[] {
   const start = dayjs(startDate)
   const end = dayjs(endDate)
@@ -222,12 +229,19 @@ function expandRangeRecordToDailyEvents(
   // Cả booking (check_out) và block (end_date) đều là exclusive trong DB —
   // ngày cuối không được tô màu. Trước đây chỉ trừ 1 ngày cho booking, khiến
   // room_blocks (dùng cho Early/Late check-in) hiển thị dư 1 ngày trên lịch.
-  const effectiveBaseEnd = baseEnd.startOf('day').subtract(1, 'day')
+  // Booking có Nhận sớm / Trả muộn: kéo dài khối booking sang ngày trước / sau
+  // (thay cho block riêng của early/late đã bị lọc ở normalizeCalendarRecords).
+  const isBookingRecord = !!record.booking_id
+  const displayStart =
+    isBookingRecord && record.has_early_check_in ? baseStart.subtract(1, 'day') : baseStart
+  const displayEnd =
+    isBookingRecord && record.has_late_check_out ? baseEnd.add(1, 'day') : baseEnd
+  const effectiveBaseEnd = displayEnd.startOf('day').subtract(1, 'day')
 
   const queryStart = dayjs(startDate).startOf('day')
   const queryEnd = dayjs(endDate).startOf('day')
-  const clippedStart = baseStart.startOf('day').isAfter(queryStart, 'day')
-    ? baseStart.startOf('day')
+  const clippedStart = displayStart.startOf('day').isAfter(queryStart, 'day')
+    ? displayStart.startOf('day')
     : queryStart
   const clippedEnd = effectiveBaseEnd.isBefore(queryEnd, 'day')
     ? effectiveBaseEnd
@@ -276,6 +290,12 @@ function normalizeCalendarRecords(
   const normalized: CalendarEvent[] = []
 
   for (const record of records) {
+    // Block tự sinh bởi add_early_late_txn — không vẽ riêng nữa, booking đã được
+    // kéo dài + viền vàng (xem expandRangeRecordToDailyEvents).
+    if (record.entry_type === 'block' && isEarlyLateBlock(record.guest_name ?? null)) {
+      continue
+    }
+
     if (record.date) {
       normalized.push({
         room_id: toRoomId(record.room_id),
@@ -324,8 +344,10 @@ async function fetchRoomCalendar(startDate: string, endDate: string, baseRooms?:
     const overlapQuery = await supabase
       .from('room_calendar')
       .select('*')
-      .lte('check_in', endDate)
-      .gt('check_out', startDate)
+      // Nới 1 ngày mỗi đầu để booking Nhận sớm/Trả muộn sát biên khung nhìn
+      // vẫn được tải (phần kéo dài sẽ được clip lại ở expandRangeRecordToDailyEvents).
+      .lte('check_in', dayjs(endDate).add(1, 'day').format('YYYY-MM-DD'))
+      .gte('check_out', startDate)
       .order('room_id')
       .order('check_in')
 
