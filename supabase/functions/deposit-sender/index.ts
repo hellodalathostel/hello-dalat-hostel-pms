@@ -199,11 +199,17 @@ Deno.serve(async (req: Request): Promise<Response> => {
       `🛏 ${escapeHtml(r.room_name)}: ${escapeHtml(fmtDate(r.check_in))}→${escapeHtml(fmtDate(r.check_out))} (${r.nights} đêm)`
     ).join("\n");
 
+    const paid = g.paid ?? 0;
+    const paidLines = paid > 0
+      ? `✅ Đã thu: ${escapeHtml(fmtVND(paid))}\n⏳ Còn lại: ${escapeHtml(fmtVND(remaining))}\n`
+      : "";
+
     const caption =
       `🏨 <b>YÊU CẦU CỌC — ${escapeHtml(g.ref_code)}</b>\n\n` +
       `👤 ${escapeHtml(g.customer_name)}\n` +
       `${roomLines}\n\n` +
       `💰 Tổng: ${escapeHtml(fmtVND(g.grand_total))}\n` +
+      paidLines +
       `🔸 Cọc: <b>${escapeHtml(fmtVND(depositAmount))}</b>\n\n` +
       `🏦 ${escapeHtml(BANK_LABEL)} — ${escapeHtml(BANK_ACCOUNT)} — ${escapeHtml(BANK_NAME)}\n` +
       `📝 Nội dung CK: <code>${escapeHtml(transferNote)}</code>`;
