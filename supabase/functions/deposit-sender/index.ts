@@ -209,7 +209,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     return jsonRes({ ok: true, ref_code: g.ref_code, deposit: depositAmount });
   } catch (e) {
-    console.error("deposit-sender:", e);
-    return jsonRes({ ok: false, error: String(e) }, 500);
+    // Lỗi fetch của Deno có thể chứa URL Telegram (kèm bot token) → che trước khi log/trả về
+    const msg = String(e).replaceAll(TELEGRAM_TOKEN, "***");
+    console.error("deposit-sender:", msg);
+    return jsonRes({ ok: false, error: msg }, 500);
   }
 });
