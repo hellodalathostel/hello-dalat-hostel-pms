@@ -22,6 +22,7 @@ const CHAT_ID = requireEnv("TELEGRAM_CHAT_ID");
 const BANK_BIN = requireEnv("HOSTEL_BANK_BIN");
 const BANK_ACCOUNT = requireEnv("HOSTEL_BANK_ACCOUNT");
 const BANK_NAME = requireEnv("HOSTEL_BANK_NAME");
+const BANK_LABEL = requireEnv("HOSTEL_BANK_LABEL"); // tên hiển thị, vd "Vietcombank"
 
 const AUTO_ALLOWED_SOURCES = ["Facebook", "Gọi điện/Zalo", "Khách quen"];
 
@@ -198,7 +199,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       `${roomLines}\n\n` +
       `💰 Tổng: ${escapeHtml(fmtVND(g.grand_total))}\n` +
       `🔸 Cọc: <b>${escapeHtml(fmtVND(depositAmount))}</b>\n\n` +
-      `🏦 Vietcombank — ${BANK_ACCOUNT} — ${escapeHtml(BANK_NAME)}\n` +
+      `🏦 ${escapeHtml(BANK_LABEL)} — ${escapeHtml(BANK_ACCOUNT)} — ${escapeHtml(BANK_NAME)}\n` +
       `📝 Nội dung CK: <code>${escapeHtml(transferNote)}</code>`;
 
     // 1 sendPhoto + caption đầy đủ — nguyên tử
