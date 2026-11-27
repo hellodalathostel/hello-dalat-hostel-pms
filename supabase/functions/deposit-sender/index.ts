@@ -44,6 +44,12 @@ function escapeHtml(s: string): string {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+// "2026-11-27" (hoặc ISO có giờ) → "27/11/2026"; không khớp thì giữ nguyên
+function fmtDate(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso ?? ""));
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : String(iso ?? "");
+}
+
 function fmtVND(n: number): string {
   return new Intl.NumberFormat("vi-VN").format(Math.round(n)) + "đ";
 }
@@ -190,7 +196,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     // ── Dựng caption (escape text động) ──
     const transferNote = g.ref_code;
     const roomLines = g.rooms.map((r) =>
-      `🛏 ${escapeHtml(r.room_name)}: ${escapeHtml(r.check_in)}→${escapeHtml(r.check_out)} (${r.nights} đêm)`
+      `🛏 ${escapeHtml(r.room_name)}: ${escapeHtml(fmtDate(r.check_in))}→${escapeHtml(fmtDate(r.check_out))} (${r.nights} đêm)`
     ).join("\n");
 
     const caption =
