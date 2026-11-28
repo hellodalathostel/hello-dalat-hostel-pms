@@ -66,6 +66,9 @@ entrypoint = "./functions/daily-room-report/index.ts"
 [functions.submit-booking-request]
 verify_jwt = false
 
+[functions.notify-booking-request]
+verify_jwt = false
+
 [functions.ops-task-creator]
 verify_jwt = false
 
@@ -88,3 +91,7 @@ verify_jwt = false
 
 [functions.booking-extranet-review-reminder]
 verify_jwt = false
+
+[functions.eod-checkin-checkout-alert]
+enabled = true
+verify_jwt = true

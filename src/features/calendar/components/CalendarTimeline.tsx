@@ -300,7 +300,10 @@ export function CalendarTimeline({ dates, rooms, onBookingClick }: CalendarTimel
                   }
 
                   const { event, variant, shortLabel } = block
-                  const blockClassName = `cal-block cal-block--${variant}`
+                  const hasEarlyLate = event.has_early_check_in || event.has_late_check_out
+                  const blockClassName = `cal-block cal-block--${variant}${
+                    hasEarlyLate ? ' cal-block--early-late' : ''
+                  }`
 
                   if (variant === 'blocked') {
                     return (

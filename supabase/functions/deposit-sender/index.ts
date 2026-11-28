@@ -22,6 +22,7 @@ const CHAT_ID = requireEnv("TELEGRAM_CHAT_ID");
 const BANK_BIN = requireEnv("HOSTEL_BANK_BIN");
 const BANK_ACCOUNT = requireEnv("HOSTEL_BANK_ACCOUNT");
 const BANK_NAME = requireEnv("HOSTEL_BANK_NAME");
+const BANK_LABEL = requireEnv("HOSTEL_BANK_LABEL"); // tên hiển thị, vd "Vietcombank"
 
 const AUTO_ALLOWED_SOURCES = ["Facebook", "Gọi điện/Zalo", "Khách quen"];
 
@@ -41,6 +42,12 @@ function jsonRes(body: unknown, status = 200): Response {
 // Escape HTML cho Telegram parse_mode=HTML (Nguyên tắc 8)
 function escapeHtml(s: string): string {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// "2026-11-27" (hoặc ISO có giờ) → "27/11/2026"; không khớp thì giữ nguyên
+function fmtDate(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso ?? ""));
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : String(iso ?? "");
 }
 
 function fmtVND(n: number): string {
@@ -189,16 +196,22 @@ Deno.serve(async (req: Request): Promise<Response> => {
     // ── Dựng caption (escape text động) ──
     const transferNote = g.ref_code;
     const roomLines = g.rooms.map((r) =>
-      `🛏 ${escapeHtml(r.room_name)}: ${escapeHtml(r.check_in)}→${escapeHtml(r.check_out)} (${r.nights} đêm)`
+      `🛏 ${escapeHtml(r.room_name)}: ${escapeHtml(fmtDate(r.check_in))}→${escapeHtml(fmtDate(r.check_out))} (${r.nights} đêm)`
     ).join("\n");
+
+    const paid = g.paid ?? 0;
+    const paidLines = paid > 0
+      ? `✅ Đã thu: ${escapeHtml(fmtVND(paid))}\n⏳ Còn lại: ${escapeHtml(fmtVND(remaining))}\n`
+      : "";
 
     const caption =
       `🏨 <b>YÊU CẦU CỌC — ${escapeHtml(g.ref_code)}</b>\n\n` +
       `👤 ${escapeHtml(g.customer_name)}\n` +
       `${roomLines}\n\n` +
       `💰 Tổng: ${escapeHtml(fmtVND(g.grand_total))}\n` +
+      paidLines +
       `🔸 Cọc: <b>${escapeHtml(fmtVND(depositAmount))}</b>\n\n` +
-      `🏦 Vietcombank — ${BANK_ACCOUNT} — ${escapeHtml(BANK_NAME)}\n` +
+      `🏦 ${escapeHtml(BANK_LABEL)} — ${escapeHtml(BANK_ACCOUNT)} — ${escapeHtml(BANK_NAME)}\n` +
       `📝 Nội dung CK: <code>${escapeHtml(transferNote)}</code>`;
 
     // 1 sendPhoto + caption đầy đủ — nguyên tử
@@ -209,7 +222,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     return jsonRes({ ok: true, ref_code: g.ref_code, deposit: depositAmount });
   } catch (e) {
-    console.error("deposit-sender:", e);
-    return jsonRes({ ok: false, error: String(e) }, 500);
+    // Lỗi fetch của Deno có thể chứa URL Telegram (kèm bot token) → che trước khi log/trả về
+    const msg = String(e).replaceAll(TELEGRAM_TOKEN, "***");
+    console.error("deposit-sender:", msg);
+    return jsonRes({ ok: false, error: msg }, 500);
   }
 });
