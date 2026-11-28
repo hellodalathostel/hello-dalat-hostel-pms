@@ -87,7 +87,7 @@ verify_jwt = true
 verify_jwt = true
 
 [functions.price-alert-bot]
-verify_jwt = false
+verify_jwt = true
 
 [functions.booking-extranet-review-reminder]
 verify_jwt = false

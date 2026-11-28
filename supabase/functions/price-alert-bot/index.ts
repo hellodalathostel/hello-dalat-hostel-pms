@@ -60,7 +60,28 @@ function getDateVN(offsetDays: number): string {
 	return vnDate.toISOString().slice(0, 10);
 }
 
-Deno.serve(async (_req) => {
+// Chi cho cron (service_role) goi. verify_jwt = true da kiem chu ky JWT o gateway,
+// o day chan them anon key (cong khai trong frontend) va JWT cua user dang nhap.
+function isServiceRoleRequest(req: Request): boolean {
+	const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+	const payload = token.split(".")[1];
+	if (!payload) return false;
+	try {
+		const json = atob(payload.replace(/-/g, "+").replace(/_/g, "/"));
+		return JSON.parse(json).role === "service_role";
+	} catch {
+		return false;
+	}
+}
+
+Deno.serve(async (req) => {
+	if (!isServiceRoleRequest(req)) {
+		return new Response(JSON.stringify({ error: "unauthorized" }), {
+			status: 401,
+			headers: { "Content-Type": "application/json" },
+		});
+	}
+
 	const t0 = performance.now();
 
 	try {
