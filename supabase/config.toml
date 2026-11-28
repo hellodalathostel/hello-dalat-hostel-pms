@@ -79,3 +79,6 @@ verify_jwt = false
 enabled = true
 verify_jwt = true
 entrypoint = "./functions/deposit-sender/index.ts"
+[functions.eod-checkin-checkout-alert]
+enabled = true
+verify_jwt = true
