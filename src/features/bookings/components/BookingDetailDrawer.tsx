@@ -23,6 +23,7 @@ import {
   CreditCardOutlined,
   EditOutlined,
   HistoryOutlined,
+  MergeOutlined,
   PhoneOutlined,
   PlusOutlined,
   SendOutlined,
@@ -54,6 +55,7 @@ import { useBreakpoint } from '@/shared/hooks/useBreakpoint'
 import { formatVND } from './bookingDetailShared'
 import { formatDate, formatPaymentMethod } from '@/shared/utils/format'
 import { BookingRoomCard } from './BookingRoomCard'
+import { MergeGroupModal } from './MergeGroupModal'
 
 // F08: nút thao tác cạnh "Còn lại" cao theo token (40px desktop, 44px màn cảm ứng)
 const ACTION_BUTTON_STYLE: React.CSSProperties = { minHeight: 'var(--control-height)' }
@@ -117,6 +119,7 @@ export default function BookingDetailDrawer({ groupId = null, bookingId = null, 
   const [addServiceBookingId, setAddServiceBookingId] = useState<string | null>(null)
   const [addRoomOpen, setAddRoomOpen] = useState(false)
   const [paymentOpen, setPaymentOpen] = useState(false)
+  const [mergeOpen, setMergeOpen] = useState(false)
   // Giá trị gợi ý: autofill = tổng price_per_night các booking active (KHÔNG hard-code 30%)
   const [depositAmount, setDepositAmount] = useState<number | null>(null)
   const sendDeposit = useSendDeposit()
@@ -275,6 +278,15 @@ export default function BookingDetailDrawer({ groupId = null, bookingId = null, 
         extra={
           data && effectiveGroupId ? (
             <Space size={8}>
+              {data.bookings?.some((b) => b.status === 'booked' || b.status === 'checked-in') && (
+                <Button
+                  icon={<MergeOutlined />}
+                  size="small"
+                  onClick={() => setMergeOpen(true)}
+                >
+                  Gộp
+                </Button>
+              )}
               <Button
                 icon={<HistoryOutlined />}
                 size="small"
@@ -655,6 +667,31 @@ export default function BookingDetailDrawer({ groupId = null, bookingId = null, 
           defaultCheckIn={data.bookings[0]?.check_in}
           defaultCheckOut={data.bookings[0]?.check_out}
           onClose={() => setAddRoomOpen(false)}
+        />
+      )}
+
+      {data && effectiveGroupId && (
+        <MergeGroupModal
+          open={mergeOpen}
+          current={{
+            groupId: effectiveGroupId,
+            customerName: data.customer_name ?? '—',
+            source: data.source ?? null,
+            channelFeeRate: Number(data.channel_fee_rate ?? 0),
+            otaBookingNumber: data.ota_booking_number ?? null,
+            grandTotal: data.grand_total ?? 0,
+            paid: data.paid ?? 0,
+            bookingCodes: (data.bookings ?? [])
+              .filter((b) => b.status !== 'cancelled')
+              .map((b) => b.code)
+              .filter((code): code is string => Boolean(code)),
+          }}
+          onClose={() => setMergeOpen(false)}
+          onMerged={() => {
+            setMergeOpen(false)
+            // Group hiện tại đã bị xoá mềm → đóng drawer; mở lại từ lịch phòng sẽ ra group đích
+            onClose()
+          }}
         />
       )}
     </>
