@@ -13,6 +13,7 @@ export interface MergeGroupCurrent {
   customerName: string
   source: string | null
   channelFeeRate: number
+  otaBookingNumber: string | null
   grandTotal: number
   paid: number
   bookingCodes: string[]
@@ -41,6 +42,7 @@ interface CandidateBookingRow {
     customer_phone: string | null
     source: string | null
     channel_fee_rate: number | null
+    ota_booking_number: string | null
     grand_total: number | null
     paid: number | null
     is_deleted: boolean | null
@@ -70,7 +72,7 @@ export function MergeGroupModal({ open, current, onClose, onMerged }: Props) {
       const { data, error } = await supabase
         .from('bookings')
         .select(
-          'id, code, room_id, check_in, check_out, status, group_id, groups!inner(id, customer_name, customer_phone, source, channel_fee_rate, grand_total, paid, is_deleted)',
+          'id, code, room_id, check_in, check_out, status, group_id, groups!inner(id, customer_name, customer_phone, source, channel_fee_rate, ota_booking_number, grand_total, paid, is_deleted)',
         )
         .in('status', ['booked', 'checked-in'])
         .or('is_deleted.is.null,is_deleted.eq.false')
@@ -90,6 +92,8 @@ export function MergeGroupModal({ open, current, onClose, onMerged }: Props) {
         // Chỉ giữ group cùng nguồn + cùng phí kênh (DB cũng chặn, đây là lọc trước cho UI)
         if ((g.source ?? null) !== (current.source ?? null)) continue
         if (Number(g.channel_fee_rate ?? 0) !== Number(current.channelFeeRate ?? 0)) continue
+        // Khác mã OTA: email huỷ từ OTA sẽ huỷ sai booking (DB cũng chặn)
+        if ((g.ota_booking_number ?? null) !== (current.otaBookingNumber ?? null)) continue
 
         const existing = byGroup.get(g.id)
         const bookingInfo = {
@@ -189,7 +193,7 @@ export function MergeGroupModal({ open, current, onClose, onMerged }: Props) {
         {isError && <Alert type="error" showIcon message="Không tải được danh sách group. Hãy thử lại." />}
 
         {!isLoading && !isError && candidates.length === 0 && (
-          <Empty description="Không có group nào cùng nguồn, cùng phí kênh và còn booking đang hoạt động." />
+          <Empty description="Không có group nào cùng nguồn, cùng phí kênh, cùng mã OTA và còn booking đang hoạt động." />
         )}
 
         {!isLoading && !isError && candidates.length > 0 && (

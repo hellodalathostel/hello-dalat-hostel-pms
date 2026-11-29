@@ -678,6 +678,7 @@ export default function BookingDetailDrawer({ groupId = null, bookingId = null, 
             customerName: data.customer_name ?? '—',
             source: data.source ?? null,
             channelFeeRate: Number(data.channel_fee_rate ?? 0),
+            otaBookingNumber: data.ota_booking_number ?? null,
             grandTotal: data.grand_total ?? 0,
             paid: data.paid ?? 0,
             bookingCodes: (data.bookings ?? [])
