@@ -104,6 +104,43 @@ async function tgSendPhoto(png: Uint8Array<ArrayBuffer>, caption: string): Promi
 }
 
 interface RoomInfo { room_name: string; check_in: string; check_out: string; nights: number; }
+interface ServiceLine { name: string; qty: number; total: number; }
+
+// Cấu thành grand_total — optional để hàm vẫn chạy nếu RPC chưa được migrate
+interface DepositBreakdown {
+  room_total?: number;
+  services?: ServiceLine[] | null;
+  services_total?: number;
+  discount_total?: number;
+  surcharge_tax_total?: number;
+}
+
+const MAX_SERVICE_LINES = 4;
+const CAPTION_SAFE_LIMIT = 1000; // Telegram giới hạn caption 1024 ký tự
+
+// Dòng chi tiết dưới "Tổng" để khách thấy tổng gồm những gì.
+// detail=false: chỉ tổng từng nhóm, bỏ danh sách từng dịch vụ (khi caption quá dài).
+function buildBreakdown(b: DepositBreakdown, detail: boolean): string {
+  if (b.room_total === undefined) return ""; // RPC cũ → không có số liệu để tách
+  const lines: string[] = [`   • Tiền phòng: ${fmtVND(b.room_total)}`];
+
+  const svcTotal = b.services_total ?? 0;
+  if (svcTotal > 0) {
+    lines.push(`   • Dịch vụ: ${fmtVND(svcTotal)}`);
+    if (detail && b.services?.length) {
+      for (const sv of b.services.slice(0, MAX_SERVICE_LINES)) {
+        const qty = Number(sv.qty) > 1 ? ` ×${Number(sv.qty)}` : "";
+        lines.push(`      – ${sv.name}${qty}: ${fmtVND(sv.total)}`);
+      }
+      const rest = b.services.length - MAX_SERVICE_LINES;
+      if (rest > 0) lines.push(`      – và ${rest} dịch vụ khác`);
+    }
+  }
+  if ((b.discount_total ?? 0) > 0) lines.push(`   • Giảm giá: -${fmtVND(b.discount_total ?? 0)}`);
+  if ((b.surcharge_tax_total ?? 0) > 0) lines.push(`   • Phụ phí/thuế: ${fmtVND(b.surcharge_tax_total ?? 0)}`);
+
+  return escapeHtml(lines.join("\n")) + "\n";
+}
 
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -148,7 +185,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       customer_name: string; source: string; status: string;
       grand_total: number; first_night_total: number; paid: number;
       ref_code: string | null; rooms: RoomInfo[] | null;
-    };
+    } & DepositBreakdown;
 
     // ── Chặn theo status ──
     if (isAuto) {
@@ -204,15 +241,20 @@ Deno.serve(async (req: Request): Promise<Response> => {
       ? `✅ Đã thu: ${escapeHtml(fmtVND(paid))}\n⏳ Còn lại: ${escapeHtml(fmtVND(remaining))}\n`
       : "";
 
-    const caption =
-      `🏨 <b>YÊU CẦU CỌC — ${escapeHtml(g.ref_code)}</b>\n\n` +
+    const makeCaption = (detail: boolean): string =>
+      `🏨 <b>YÊU CẦU CỌC — ${escapeHtml(transferNote)}</b>\n\n` +
       `👤 ${escapeHtml(g.customer_name)}\n` +
       `${roomLines}\n\n` +
       `💰 Tổng: ${escapeHtml(fmtVND(g.grand_total))}\n` +
+      buildBreakdown(g, detail) +
       paidLines +
       `🔸 Cọc: <b>${escapeHtml(fmtVND(depositAmount))}</b>\n\n` +
       `🏦 ${escapeHtml(BANK_LABEL)} — ${escapeHtml(BANK_ACCOUNT)} — ${escapeHtml(BANK_NAME)}\n` +
       `📝 Nội dung CK: <code>${escapeHtml(transferNote)}</code>`;
+
+    // Quá dài (nhiều phòng + nhiều dịch vụ) → bỏ danh sách từng dịch vụ, giữ tổng từng nhóm
+    let caption = makeCaption(true);
+    if (caption.length > CAPTION_SAFE_LIMIT) caption = makeCaption(false);
 
     // 1 sendPhoto + caption đầy đủ — nguyên tử
     const qrPng = new Uint8Array(await QRCode.toBuffer(buildVietQrPayload(depositAmount, transferNote), {
