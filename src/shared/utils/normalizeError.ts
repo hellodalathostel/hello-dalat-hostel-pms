@@ -55,6 +55,11 @@ function mapKnownRpcMessage(message: string): string {
     return message.replace(/^CHECKIN_TOO_EARLY:?\s*/, '') || 'Chưa đến ngày check-in dự kiến.'
   }
 
+  // merge_groups_txn: mọi lỗi nghiệp vụ có dạng 'MERGE_GROUPS: <câu tiếng Việt>' — bỏ tiền tố
+  if (message.startsWith('MERGE_GROUPS')) {
+    return message.replace(/^MERGE_GROUPS:?\s*/, '') || 'Không gộp được hai group.'
+  }
+
   if (message.startsWith('PERMISSION_DENIED')) {
     // Hiện đúng message từ DB (vd 'Chỉ Owner mới được huỷ booking đang checked-in.'), fallback câu chung
     return message.replace(/^PERMISSION_DENIED:?\s*/, '') || 'Không có quyền thực hiện thao tác này.'
