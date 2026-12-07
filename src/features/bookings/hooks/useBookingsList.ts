@@ -16,6 +16,10 @@ export interface BookingsListItem {
   rooms: string[]
   statuses: string[]
   created_at: string
+  // Mã OTA của group (ưu tiên groups.ota_booking_number, fallback booking đầu tiên có mã)
+  ota_booking_number: string | null
+  // Chuỗi gộp để tìm kiếm: mã OTA (group + từng booking) + ghi chú (group + từng booking), đã lowercase
+  search_text: string
 }
 
 type GroupBookingRow = {
@@ -27,6 +31,8 @@ type GroupBookingRow = {
   grand_total: number | null
   is_deleted: boolean | null
   created_at: string
+  ota_booking_number: string | null
+  customer_note: string | null
   bookings: {
     id: string
     room_id: string
@@ -36,6 +42,8 @@ type GroupBookingRow = {
     grand_total: number | null
     status: string
     is_deleted: boolean
+    ota_booking_number: string | null
+    note: string | null
   }[] | null
 }
 
@@ -52,6 +60,8 @@ async function fetchBookingsList(): Promise<BookingsListItem[]> {
         grand_total,
         is_deleted,
         created_at,
+        ota_booking_number,
+        customer_note,
         bookings (
           id,
           room_id,
@@ -60,7 +70,9 @@ async function fetchBookingsList(): Promise<BookingsListItem[]> {
           check_out,
           grand_total,
           status,
-          is_deleted
+          is_deleted,
+          ota_booking_number,
+          note
         )
       `)
       .or('is_deleted.is.null,is_deleted.eq.false')
@@ -86,6 +98,20 @@ async function fetchBookingsList(): Promise<BookingsListItem[]> {
       const grandTotal = group.grand_total ?? 0
       const checkIns = activeBookings.map((booking) => booking.check_in).filter(Boolean)
       const checkOuts = activeBookings.map((booking) => booking.check_out).filter(Boolean)
+      // Gom mã OTA + ghi chú để ô tìm kiếm khớp được (kể cả booking đã huỷ trong group)
+      const bookingOtaNumbers = nonDeletedBookings
+        .map((booking) => booking.ota_booking_number)
+        .filter((value): value is string => Boolean(value))
+      const otaBookingNumber = group.ota_booking_number || bookingOtaNumbers[0] || null
+      const searchText = [
+        group.ota_booking_number,
+        ...bookingOtaNumbers,
+        group.customer_note,
+        ...nonDeletedBookings.map((booking) => booking.note),
+      ]
+        .filter((value): value is string => Boolean(value))
+        .join(' ')
+        .toLowerCase()
 
       return {
         group_id: group.id,
@@ -101,6 +127,8 @@ async function fetchBookingsList(): Promise<BookingsListItem[]> {
         rooms: [...new Set(activeBookings.map((booking) => booking.room_id))],
         statuses: [...new Set(nonDeletedBookings.map((booking) => booking.status))],
         created_at: group.created_at,
+        ota_booking_number: otaBookingNumber,
+        search_text: searchText,
       }
     })
   } catch (error) {
