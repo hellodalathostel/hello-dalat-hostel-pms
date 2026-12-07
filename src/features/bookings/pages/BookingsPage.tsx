@@ -70,12 +70,16 @@ export function BookingsPage(): JSX.Element {
 
     if (search.trim()) {
       const q = search.trim().toLowerCase()
+      // Mã OTA hay bị copy kèm dấu cách/chấm → so thêm bản chỉ-số khi query có >= 6 chữ số
+      const qDigits = q.replace(/\D/g, '')
       result = result.filter(
         (item) =>
           (item.first_booking_code ?? '').toLowerCase().includes(q) ||
           item.customer_name.toLowerCase().includes(q) ||
           (item.customer_phone ?? '').toLowerCase().includes(q) ||
-          item.rooms.some((room) => room.toLowerCase().includes(q))
+          item.rooms.some((room) => room.toLowerCase().includes(q)) ||
+          item.search_text.includes(q) ||
+          (qDigits.length >= 6 && item.search_text.replace(/\D/g, '').includes(qDigits))
       )
     }
 
@@ -92,8 +96,16 @@ export function BookingsPage(): JSX.Element {
       dataIndex: 'first_booking_code',
       key: 'first_booking_code',
       width: 130,
-      render: (code: string | null) =>
-        code ? <Typography.Text copyable>{code}</Typography.Text> : '—',
+      render: (code: string | null, record) => (
+        <Space direction="vertical" size={0}>
+          {code ? <Typography.Text copyable>{code}</Typography.Text> : '—'}
+          {record.ota_booking_number && (
+            <Typography.Text type="secondary" copyable style={{ fontSize: 12 }}>
+              {record.ota_booking_number}
+            </Typography.Text>
+          )}
+        </Space>
+      ),
     },
     {
       title: 'Khách hàng',
@@ -204,7 +216,7 @@ export function BookingsPage(): JSX.Element {
 
           <Space wrap style={{ marginTop: 16, marginBottom: 8 }}>
             <Input
-              placeholder="Tìm tên khách, SĐT, phòng..."
+              placeholder="Tìm mã, tên, SĐT, phòng, mã OTA, ghi chú..."
               prefix={<SearchOutlined />}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
